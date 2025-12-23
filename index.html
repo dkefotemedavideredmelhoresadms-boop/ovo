@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Meu Jogo 3D Mobile</title>
+    <style>
+        body { margin: 0; overflow: hidden; font-family: sans-serif; user-select: none; }
+        canvas { display: block; }
+
+        /* Tela Inicial e Tutorial */
+        #ui-overlay {
+            position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0,0,0,0.8); display: flex; flex-direction: column;
+            justify-content: center; align-items: center; color: white; z-index: 10;
+        }
+        .btn {
+            padding: 15px 40px; font-size: 20px; cursor: pointer;
+            background: #27ae60; border: none; color: white; border-radius: 10px;
+        }
+        #tutorial { text-align: center; margin-bottom: 20px; padding: 0 20px; }
+
+        /* Controles Mobile */
+        #controls {
+            position: absolute; bottom: 20px; left: 0; width: 100%;
+            display: none; justify-content: space-around; pointer-events: none;
+        }
+        .joy-btn {
+            width: 80px; height: 80px; background: rgba(255,255,255,0.3);
+            border-radius: 50%; pointer-events: auto; display: flex;
+            justify-content: center; align-items: center; color: white; font-weight: bold;
+        }
+    </style>
+</head>
+<body>
+
+    <div id="ui-overlay">
+        <h1>MEU JOGO 3D</h1>
+        <div id="tutorial">
+            <p><strong>Como Jogar:</strong></p>
+            <p>Use os botões na tela para andar e pular.<br>Explore o mundo infinito!</p>
+        </div>
+        <button class="btn" onclick="startGame()">INICIAR JOGO</button>
+    </div>
+
+    <div id="controls">
+        <div class="joy-btn" id="btn-up">ANDAR</div>
+        <div class="joy-btn" id="btn-jump">PULAR</div>
+    </div>
+
+    <script type="importmap">
+        { "imports": { "three": "https://unpkg.com/three@0.160.0/build/three.module.js" } }
+    </script>
+
+    <script type="module">
+        import * as THREE from 'three';
+
+        let scene, camera, renderer, player, floor;
+        let moveForward = false;
+        let velocity = new THREE.Vector3();
+        let canJump = true;
+
+        // Configuração inicial
+        function init() {
+            scene = new THREE.Scene();
+            scene.background = new THREE.Color(0x87ceeb); // Céu azul
+            scene.fog = new THREE.Fog(0x87ceeb, 10, 50);
+
+            camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 1000);
+            
+            renderer = new THREE.WebGLRenderer({ antialias: true });
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            renderer.setPixelRatio(window.devicePixelRatio);
+            document.body.appendChild(renderer.domElement);
+
+            // Luzes
+            const light = new THREE.HemisphereLight(0xffffff, 0x444444, 1.5);
+            scene.add(light);
+
+            // Chão Infinito (Textura repetida)
+            const floorGeometry = new THREE.PlaneGeometry(2000, 2000);
+            const floorMaterial = new THREE.MeshPhongMaterial({ color: 0x3e9c35 });
+            floor = new THREE.Mesh(floorGeometry, floorMaterial);
+            floor.rotation.x = -Math.PI / 2;
+            scene.add(floor);
+
+            // Jogador (Representação invisível/Primeira Pessoa)
+            player = new THREE.Group();
+            player.position.y = 1.6; // Altura dos olhos
+            scene.add(player);
+            player.add(camera);
+
+            // Elementos no cenário para dar sensação de movimento
+            for(let i=0; i<100; i++) {
+                const box = new THREE.Mesh(new THREE.BoxGeometry(1,1,1), new THREE.MeshPhongMaterial({color: Math.random() * 0xffffff}));
+                box.position.set(Math.random()*100-50, 0.5, Math.random()*100-50);
+                scene.add(box);
+            }
+
+            setupControls();
+            animate();
+        }
+
+        function setupControls() {
+            const btnUp = document.getElementById('btn-up');
+            const btnJump = document.getElementById('btn-jump');
+
+            // Eventos Touch
+            btnUp.ontouchstart = () => moveForward = true;
+            btnUp.ontouchend = () => moveForward = false;
+            
+            btnJump.ontouchstart = () => {
+                if (canJump) {
+                    velocity.y += 5;
+                    canJump = false;
+                }
+            };
+
+            window.addEventListener('resize', () => {
+                camera.aspect = window.innerWidth / window.innerHeight;
+                camera.updateProjectionMatrix();
+                renderer.setSize(window.innerWidth, window.innerHeight);
+            });
+        }
+
+        function animate() {
+            requestAnimationFrame(animate);
+
+            if (moveForward) {
+                player.translateZ(-0.1);
+            }
+
+            // Gravidade Simples
+            player.position.y += velocity.y * 0.02;
+            if (player.position.y > 1.6) {
+                velocity.y -= 0.2; // Força da gravidade
+            } else {
+                player.position.y = 1.6;
+                velocity.y = 0;
+                canJump = true;
+            }
+
+            // Chão Infinito: move o chão com o jogador (ilusão)
+            floor.position.x = player.position.x;
+            floor.position.z = player.position.z;
+
+            renderer.render(scene, camera);
+        }
+
+        // Função para iniciar via botão
+        window.startGame = function() {
+            document.getElementById('ui-overlay').style.display = 'none';
+            document.getElementById('controls').style.display = 'flex';
+            init();
+        }
+    </script>
+</body>
+</html>
